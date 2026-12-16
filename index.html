@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Générateur de catalogue – Objets loufoques</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Outil enseignante : on importe les sauvegardes .json des binômes, le catalogue A4 se monte tout seul.
+   Thème « fanzine » (2MRC) ou « télé-achat » (1MCVA), comme les pages élèves. Comic Sans partout. */
+:root{--ink:#1d1230;--paper:#fffdf6;--bg:#ece6dc;--a:#2443c7;--b:#ff4fa0;--c:#ffd23f;--d:#00a77a;--mute:#6a6475;color-scheme:light}
+body.t-mcva{--a:#2b1055;--b:#ff6b1a;--c:#ffd23f;--d:#00b8a9}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Comic Sans MS","Comic Neue","Chalkboard SE",cursive}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+
+/* ===== atelier (écran seulement) ===== */
+.tool{max-width:1180px;margin:0 auto;padding:22px 18px 10px}
+.tool h1{margin:0 0 4px;font-size:clamp(28px,4vw,40px);color:var(--a)}
+.tool h1 span{background:var(--c);padding:0 10px;border-radius:6px;display:inline-block;transform:rotate(-2deg);color:var(--ink)}
+.lead{margin:0 0 16px;max-width:80ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.box{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:16px 18px;box-shadow:5px 5px 0 var(--a)}
+.box h2{margin:0 0 10px;font-size:20px}
+.cls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.cls label{display:flex;gap:8px;align-items:center;border:3px solid var(--ink);border-radius:999px;padding:6px 16px;font-weight:700;cursor:pointer;background:#fff}
+.cls label:has(input:checked){background:var(--a);color:#fff}
+.drop{border:3px dashed var(--a);border-radius:14px;padding:22px;text-align:center;background:repeating-linear-gradient(45deg,#fff 0 14px,#f6f2ff 14px 28px);cursor:pointer}
+.drop.over{background:var(--c)}
+.drop b{font-size:18px;display:block}
+label.l{display:block;font-weight:700;font-size:14px;margin:10px 0 3px}
+input[type=text],select{width:100%;min-height:40px;padding:6px 10px;border:2px solid var(--ink);border-radius:8px;background:#fff}
+.btn{min-height:42px;padding:6px 16px;border:3px solid var(--ink);border-radius:10px;background:var(--c);font-weight:700;box-shadow:0 4px 0 var(--ink);display:inline-flex;align-items:center;gap:6px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn.alt{background:#fff}.btn.big{font-size:18px;min-height:52px;background:var(--b);color:#fff}
+.btn.sm{min-height:32px;padding:2px 8px;font-size:13px;box-shadow:0 2px 0 var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.msg{font-size:14px;margin-top:8px}
+.msg .warn{color:#c0261c;font-weight:700}
+.items{list-style:none;margin:0;padding:0}
+.items li{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:2px dashed #ddd;padding:8px 0}
+.items img{width:54px;height:54px;object-fit:cover;border-radius:6px;border:2px solid var(--ink);background:#eee}
+.items .nm{font-weight:700;line-height:1.2}
+.items .who{font-size:13px;color:var(--mute)}
+.items .fam{min-height:30px;padding:2px 8px;font-size:13px;margin-top:3px;max-width:260px}
+.items .ctl{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:210px}
+.items .ved{font-size:13px;display:flex;gap:4px;align-items:center}
+.empty{color:var(--mute);font-style:italic}
+.hint{font-size:13px;color:var(--mute)}
+.bar{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 18px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.bar b{color:var(--c)}
+
+/* ===== pages A4 ===== */
+#book{padding:24px 0 60px;display:flex;flex-direction:column;align-items:center;gap:26px}
+.page{width:210mm;height:297mm;background:var(--paper);position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.25);--fs:1}
+.page .in{position:absolute;inset:14mm 14mm 16mm;display:flex;flex-direction:column;font-size:calc(11.5pt * var(--fs))}
+.pnum{position:absolute;bottom:7mm;left:0;right:0;text-align:center;font-size:10pt;color:var(--mute)}
+.pnum b{background:var(--a);color:#fff;border-radius:999px;padding:1px 10px}
+[contenteditable]:hover{outline:2px dashed var(--b);outline-offset:2px}
+[contenteditable]:focus{outline:2px solid var(--b)}
+/* décor thème */
+.t-mrc .page{background-color:var(--paper);background-image:radial-gradient(rgba(255,79,160,.12) 1.2px,transparent 1.4px);background-size:14px 14px}
+.t-mcva .page{background-image:repeating-conic-gradient(from 0deg at 50% -10%,rgba(255,107,26,.06) 0 6deg,transparent 6deg 12deg)}
+
+/* couverture */
+.cover{background:var(--a)!important;color:#fff}
+.cover .in{justify-content:space-between}
+.cover .rays{position:absolute;inset:0;background:repeating-conic-gradient(from 0deg at 50% 62%,rgba(255,255,255,.08) 0 6deg,transparent 6deg 12deg)}
+.cover .k{font-size:12pt;letter-spacing:3px;text-transform:uppercase;font-weight:700;color:var(--c)}
+.cover .ttl{font-size:44pt;line-height:.98;font-weight:700;margin:6mm 0 3mm;text-shadow:3px 3px 0 var(--b);word-break:break-word}
+.cover .sl{display:inline-block;background:var(--c);color:var(--ink);font-size:16pt;padding:1mm 4mm;transform:rotate(-2deg);font-weight:700}
+.cover .hero{flex:1;display:flex;align-items:center;justify-content:center;margin:8mm 0;min-height:0;position:relative}
+.cover .hero .frame{background:#fff;padding:4mm;transform:rotate(-3deg);box-shadow:6px 6px 0 var(--b);max-height:100%;display:flex}
+.cover .hero img{max-width:120mm;max-height:120mm;object-fit:contain}
+.cover .hero .burst{position:absolute;right:0;top:0;width:48mm;height:48mm;padding:9mm;word-break:break-word;background:var(--b);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:10.5pt;line-height:1.1;clip-path:polygon(50% 0,61% 20%,83% 10%,80% 33%,100% 40%,84% 56%,96% 77%,72% 76%,64% 100%,50% 83%,36% 100%,28% 76%,4% 77%,16% 56%,0 40%,20% 33%,17% 10%,39% 20%);transform:rotate(10deg)}
+.cover .foot{display:flex;justify-content:space-between;align-items:flex-end;font-size:11pt}
+.cover .ed{font-size:13pt;font-weight:700}
+
+/* sommaire */
+.toc h2{font-size:2.8em;margin:0 0 4mm;color:var(--a);text-shadow:2px 2px 0 var(--c)}
+.edito{background:#fff;border:2px solid var(--ink);border-radius:4mm;padding:4mm 5mm;margin-bottom:7mm;box-shadow:3px 3px 0 var(--b)}
+.edito b.t{display:block;font-size:13pt;color:var(--b);margin-bottom:1mm}
+.fam{margin-bottom:5mm}
+.fam h3{margin:0 0 2mm;font-size:1.3em;background:var(--a);color:#fff;display:inline-block;padding:0 4mm;border-radius:2mm}
+.tocl{display:flex;align-items:baseline;gap:2mm;font-size:1.04em;padding:1mm 0}
+.tocl .dots{flex:1;border-bottom:2px dotted #bbb;transform:translateY(-1mm)}
+.tocl .w{font-size:.82em;color:var(--mute)}
+
+/* page gauche : vitrine */
+.show .in{gap:4mm}
+.show .famtag{align-self:flex-start;background:var(--d);color:#fff;font-weight:700;font-size:10pt;padding:0 3mm;border-radius:999px;letter-spacing:1px;text-transform:uppercase}
+.show .nm{font-size:30pt;font-weight:700;line-height:1;margin:0;color:var(--a);text-shadow:2px 2px 0 var(--c);word-break:break-word}
+.show .det{font-size:11pt;color:var(--mute);margin-top:-2mm}
+.show .pic{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#fff;border:2px solid var(--ink);border-radius:3mm;padding:4mm;position:relative}
+.show .pic img{max-width:100%;max-height:100%;object-fit:contain}
+.show .pic .noimg{color:var(--mute)}
+.show .price{position:absolute;right:-4mm;top:-6mm;background:var(--b);color:#fff;font-size:20pt;font-weight:700;padding:2mm 5mm;transform:rotate(6deg);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.show .price small{display:block;font-size:9pt;font-weight:400}
+.show .slg{font-size:1.55em;font-weight:700;text-align:center;background:var(--c);padding:2mm 4mm;border-radius:2mm;transform:rotate(-1deg)}
+.show .fn{font-size:.95em}
+.show .credit{font-size:10pt;color:var(--mute);text-align:right}
+.show .credit b{color:var(--ink)}
+
+/* page droite : fiche + argumentaire */
+.spec .in{gap:3mm}
+.spec h4{margin:2mm 0 1mm;font-size:1.04em;text-transform:uppercase;letter-spacing:1px;color:var(--b)}
+.spec .hd{display:flex;justify-content:space-between;gap:4mm;align-items:baseline;border-bottom:3px solid var(--ink);padding-bottom:2mm}
+.spec .hd .t{font-size:1.6em;font-weight:700;color:var(--a);line-height:1.1}
+.spec .hd .r{font-size:.8em;color:var(--mute);text-align:right;white-space:nowrap}
+.spec .acc{font-size:1.1em;font-weight:700;margin:1mm 0}
+.spec ul{margin:0;padding-left:5mm}
+.spec li{margin-bottom:.6mm}
+.spec .cols{display:grid;grid-template-columns:1fr 1fr;gap:5mm}
+.spec table{width:100%;border-collapse:collapse;font-size:.92em}
+.spec td{border-bottom:1px solid #e3dccf;padding:.8mm 1mm;vertical-align:top}
+.spec td:first-child{color:var(--mute);width:38%}
+.spec .desc{white-space:pre-wrap}
+.spec .arg{background:#fff;border:2px solid var(--ink);border-radius:3mm;padding:3mm 4mm;box-shadow:3px 3px 0 var(--d)}
+.spec .arg .ar{margin-bottom:1.6mm}
+.spec .arg .ar b{color:var(--a)}
+.spec .arg .pv{font-size:.9em;color:var(--mute)}
+.spec .arg .mob{display:inline-block;font-size:.7em;background:var(--c);border-radius:999px;padding:0 2mm;margin-left:1mm;vertical-align:middle}
+.spec .faq{border-left:4px solid var(--b);padding-left:3mm;margin-bottom:1.5mm}
+.spec .faq i{display:block}
+.spec .avis{font-style:italic;background:#fff;border-radius:3mm;padding:2mm 3mm;border:1px dashed #bbb}
+.spec .avis::before{content:"★★★★★ ";color:#f4b400;font-style:normal}
+.spec .compl{background:var(--c);border-radius:3mm;padding:2mm 3mm}
+
+/* affiche */
+.poster .in{inset:10mm;align-items:center;justify-content:center}
+.poster img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+
+/* 4e de couverture */
+.back{background:var(--ink)!important;color:#fff}
+.back .in{justify-content:center;align-items:center;text-align:center;gap:8mm}
+.back .big{font-size:28pt;font-weight:700;color:var(--c);line-height:1.1}
+.back .crew{font-size:11pt;max-width:150mm;line-height:1.6}
+.back .crew b{color:var(--c)}
+
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff}
+  .tool,.bar{display:none!important}
+  #book{padding:0;gap:0;display:block}
+  .page{box-shadow:none;page-break-after:always;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  [contenteditable]{outline:none!important}
+}
+</style>
+</head>
+<body class="t-mrc">
+
+<div class="tool">
+  <h1>Générateur de <span>catalogue</span></h1>
+  <p class="lead">Objets loufoques · outil enseignante. Récupérez sur Digipad les <b>sauvegardes .json</b> des binômes (onglet Bilan → « Télécharger ma sauvegarde »), glissez-les ici : le catalogue se monte tout seul en pages A4, prêt à imprimer ou à enregistrer en PDF.</p>
+  <div class="grid">
+    <div class="box">
+      <h2>1 · La classe</h2>
+      <div class="cls">
+        <label><input type="radio" name="cls" value="mrc" checked> 2MRC · fanzine</label>
+        <label><input type="radio" name="cls" value="mcva"> 1MCVA · télé-achat</label>
+      </div>
+      <h2>2 · Les sauvegardes</h2>
+      <label class="drop" id="drop"><b>📂 Glissez les fichiers .json ici</b>ou cliquez pour les choisir (plusieurs à la fois)<input type="file" id="files" accept=".json,application/json" multiple hidden></label>
+      <div class="msg" id="msg"></div>
+      <h2 style="margin-top:16px">3 · La couverture</h2>
+      <label class="l" for="cTitle">Titre</label><input type="text" id="cTitle">
+      <label class="l" for="cSlogan">Slogan de la boutique</label><input type="text" id="cSlogan">
+      <label class="l" for="cEd">Édition</label><input type="text" id="cEd">
+      <label class="l" for="cEdito">Édito (texte d'ouverture)</label><input type="text" id="cEdito">
+      <p class="hint" style="margin-top:12px">Astuce : sur l'aperçu, vous pouvez cliquer sur un texte pour corriger une faute avant d'imprimer. Ces corrections ne sont pas enregistrées : faites-les juste avant l'impression.</p>
+    </div>
+    <div class="box">
+      <h2>4 · Les objets <span id="count" class="hint"></span></h2>
+      <ul class="items" id="items"><li class="empty" style="display:block">Aucun objet pour l'instant.</li></ul>
+      <p class="hint">↑ ↓ pour l'ordre · ⭐ pour le produit vedette de la couverture · 🖼️ pour ajouter l'affiche Canva (image PNG ou JPG) · la gamme sert au sommaire.</p>
+      <div class="row" style="margin-top:8px"><button class="btn alt sm" type="button" id="sortBtn">Trier par gamme</button><button class="btn alt sm" type="button" id="clearBtn">Tout retirer</button></div>
+    </div>
+  </div>
+</div>
+<div class="bar"><span id="pages">0 page</span><button class="btn big" type="button" id="printBtn">🖨️ Imprimer / Enregistrer en PDF</button><span class="hint" style="color:#ddd">Dans la fenêtre d'impression : format A4, marges « Aucune », cocher « Graphiques d'arrière-plan ».</span></div>
+<input type="file" id="posterIn" accept="image/*" hidden>
+<div id="book"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>parseFloat(String(v??"").replace(/\s|€|%/g,"").replace(",","."));
+const fr2=v=>isNaN(v)?"":v.toFixed(2).replace(".",",");
+const okImg=s=>typeof s==="string"&&/^data:image\/(png|jpeg|webp|gif);base64,/.test(s);
+const lines=t=>String(t||"").split("\n").map(x=>x.replace(/^[-•*]\s*/,"").trim()).filter(Boolean);
+const has=v=>v!=null&&String(v).trim()!=="";
+
+let CLS="mrc",ITEMS=[],ved=0,posterFor=-1;
+const DEF={mrc:{t:"Le grand bazar loufoque",s:"Des objets qui ne servent à rien… ou à tout !",e:"Collection 2026-2027",d:"Bienvenue chez Objets loufoques ! Nos créateurs ont détourné les objets du quotidien pour inventer des produits étonnants. Feuilletez, souriez… et laissez-vous tenter."},
+           mcva:{t:"Le catalogue du télé-achat loufoque",s:"Appelez vite, les stocks sont limités !",e:"Collection 2026-2027",d:"En direct du plateau d'Objets loufoques ! Nos commerciaux ont inventé, chiffré et argumenté chaque produit de ce catalogue. Découvrez leurs créations et laissez-vous convaincre."}};
+
+/* ---------- lecture d'une sauvegarde ---------- */
+function isMcva(d){return Array.isArray(d.cap)||d.pa!=null||d.pvttc!=null||d.fp_famille!=null}
+function priceOf(d,m){if(m){const pa=num(d.pa),c=num(d.coef);if(pa>0&&c>0)return fr2(Math.round(Math.round(pa*c*100)/100*1.2*100)/100)+" €";const t=num(d.pvttc);if(!isNaN(t))return fr2(t)+" €";}
+  const p=String(d.prix||"").trim().replace(/\s*€$/,"");return p?p+" €":""}
+function toItem(d,file){const m=isMcva(d);return {file,m,d,
+  nom:(d.nom||"").trim()||"Objet sans nom",
+  who:[d.eleve1,d.eleve2].filter(has).map(x=>x.trim()).join(" et "),
+  fam:(d.fp_famille||"").trim(),poster:"",price:priceOf(d,m)}}
+function addFiles(list){const fs=[...list].filter(f=>/\.json$/i.test(f.name)||f.type==="application/json");if(!fs.length){say("Aucun fichier .json dans la sélection.",1);return}
+  let done=0,bad=[],other=0,dup=0;
+  fs.forEach(f=>{const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||typeof d!=="object"||!("nom" in d||"eleve1" in d))throw 0;
+      const it=toItem(d,f.name);if((it.m?"mcva":"mrc")!==CLS)other++;
+      if(ITEMS.some(x=>x.nom===it.nom&&x.who===it.who))dup++;else ITEMS.push(it)}catch(e){bad.push(f.name)}
+    if(++done===fs.length){let t=`${fs.length-bad.length-dup} fiche(s) ajoutée(s).`;if(dup)t+=` ${dup} doublon(s) ignoré(s).`;if(bad.length)t+=` <span class="warn">Illisible(s) : ${bad.map(esc).join(", ")}</span>`;if(other)t+=` <span class="warn">${other} fichier(s) semblent venir de l'autre classe.</span>`;say(t);render()}};r.readAsText(f)})}
+function say(t,w){$("msg").innerHTML=w?`<span class="warn">${t}</span>`:t}
+
+/* ---------- liste ---------- */
+function renderList(){const ul=$("items");$("count").textContent=ITEMS.length?`(${ITEMS.length})`:"";
+  if(!ITEMS.length){ul.innerHTML=`<li class="empty" style="display:block">Aucun objet pour l'instant.</li>`;return}
+  ul.innerHTML=ITEMS.map((it,i)=>`<li><img src="${okImg(it.d.dessin)?it.d.dessin:""}" alt=""><div><div class="nm">${esc(it.nom)}</div><div class="who">${esc(it.who||"élèves non indiqués")}${it.price?" · "+esc(it.price):""}${it.poster?" · 🖼️ affiche":""}</div>
+   <input class="fam" type="text" data-fam="${i}" value="${esc(it.fam)}" placeholder="Gamme (ex. : L'accueil loufoque)" aria-label="Gamme de ${esc(it.nom)}"></div>
+   <div class="ctl"><label class="ved"><input type="radio" name="ved" data-ved="${i}" ${i===ved?"checked":""}>⭐</label><button class="btn alt sm" data-up="${i}" type="button" aria-label="Monter">↑</button><button class="btn alt sm" data-dn="${i}" type="button" aria-label="Descendre">↓</button><button class="btn alt sm" data-po="${i}" type="button">🖼️</button>${it.poster?`<button class="btn alt sm" data-npo="${i}" type="button" title="Retirer l'affiche">✕🖼️</button>`:""}<button class="btn alt sm" data-rm="${i}" type="button" aria-label="Retirer">🗑️</button></div></li>`).join("")}
+$("items").addEventListener("input",e=>{const f=e.target.dataset.fam;if(f!=null){ITEMS[+f].fam=e.target.value;clearTimeout(window._ft);window._ft=setTimeout(renderBook,400)}});
+$("items").addEventListener("change",e=>{const v=e.target.dataset.ved;if(v!=null){ved=+v;renderBook()}});
+$("items").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  const mv=(i,j)=>{if(j<0||j>=ITEMS.length)return;[ITEMS[i],ITEMS[j]]=[ITEMS[j],ITEMS[i]];if(ved===i)ved=j;else if(ved===j)ved=i;render()};
+  if(d.up!=null)mv(+d.up,+d.up-1);if(d.dn!=null)mv(+d.dn,+d.dn+1);
+  if(d.rm!=null){const i=+d.rm;ITEMS.splice(i,1);if(ved>=ITEMS.length)ved=0;else if(ved>i)ved--;render()}
+  if(d.po!=null){posterFor=+d.po;$("posterIn").click()}
+  if(d.npo!=null){ITEMS[+d.npo].poster="";render()}});
+$("posterIn").onchange=e=>{const f=e.target.files[0];if(!f||posterFor<0)return;const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const k=Math.min(1,2000/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ITEMS[posterFor].poster=c.toDataURL("image/jpeg",.88);render()};
+  im.onerror=()=>{URL.revokeObjectURL(u);say("Cette image ne peut pas être lue. Pour une affiche en PDF, exportez-la d'abord en PNG depuis Canva.",1)};im.src=u;e.target.value=""};
+$("sortBtn").onclick=()=>{const v=ITEMS[ved];ITEMS.sort((a,b)=>(a.fam||"zzz").localeCompare(b.fam||"zzz","fr")||a.nom.localeCompare(b.nom,"fr"));ved=Math.max(0,ITEMS.indexOf(v));render()};
+$("clearBtn").onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){ITEMS=[];ved=0;b.dataset.sure="";b.textContent="Tout retirer";say("");render()}else{b.dataset.sure="1";b.textContent="Cliquer encore pour confirmer"}};
+
+/* ---------- pages ---------- */
+const famOf=it=>it.fam.trim()||(CLS==="mcva"?"Nos produits":"Nos objets loufoques");
+function plan(){const P=[{k:"cover"},{k:"toc"}];ITEMS.forEach((it,i)=>{P.push({k:"show",i});P.push({k:"spec",i});if(it.poster)P.push({k:"poster",i})});P.push({k:"back"});return P}
+function pageNum(n){return `<div class="pnum"><b>${n}</b></div>`}
+function cover(){const v=ITEMS[ved];const img=v&&okImg(v.d.dessin)?v.d.dessin:"";
+  return `<div class="page cover"><div class="rays"></div><div class="in">
+   <div><div class="k">Objets loufoques · ${CLS==="mcva"?"1MCVA":"2MRC"}</div><div class="ttl" contenteditable>${esc($("cTitle").value)}</div><span class="sl" contenteditable>${esc($("cSlogan").value)}</span></div>
+   <div class="hero">${img?`<div class="frame"><img src="${img}" alt=""></div>`:""}${v?`<div class="burst">${CLS==="mcva"?"PRIX CHOC":"NOUVEAU"}<br>${esc(v.nom)}</div>`:""}</div>
+   <div class="foot"><div class="ed" contenteditable>${esc($("cEd").value)}</div><div>Catalogue réalisé par les élèves<br>avec Mme Frison</div></div></div></div>`}
+function toc(P){const by={};P.forEach((p,n)=>{if(p.k==="show"){const it=ITEMS[p.i],f=famOf(it);(by[f]=by[f]||[]).push({it,n:n+1})}});
+  return `<div class="page toc"><div class="in"><h2>Sommaire</h2><div class="edito"><b class="t">Édito</b><span contenteditable>${esc($("cEdito").value)}</span></div>
+   ${Object.keys(by).length?Object.entries(by).map(([f,arr])=>`<div class="fam"><h3>${esc(f)}</h3>${arr.map(x=>`<div class="tocl"><span>${esc(x.it.nom)} <span class="w">${esc(x.it.who)}</span></span><span class="dots"></span><b>${x.n}</b></div>`).join("")}</div>`).join(""):`<p class="empty">Importez des sauvegardes pour remplir le sommaire.</p>`}
+   </div>${pageNum(2)}</div>`}
+function show(it,n){const d=it.d,img=okImg(d.dessin)?d.dessin:"";
+  return `<div class="page show"><div class="in">
+   <span class="famtag">${esc(famOf(it))}</span>
+   <h2 class="nm" contenteditable>${esc(it.nom)}</h2>${has(d.detourne)?`<div class="det" contenteditable>Détourné de : ${esc(d.detourne)}</div>`:""}
+   <div class="pic">${img?`<img src="${img}" alt="Dessin : ${esc(it.nom)}">`:`<span class="noimg">(pas de photo du dessin dans la sauvegarde)</span>`}${it.price?`<div class="price">${esc(it.price)}${it.m?"<small>TTC</small>":""}</div>`:""}</div>
+   ${has(d.slogan)?`<div class="slg" contenteditable>« ${esc(d.slogan)} »</div>`:""}
+   ${has(d.fonction)?`<div class="fn" contenteditable>${esc(d.fonction)}</div>`:""}
+   <div class="credit">Une création de <b>${esc(it.who||"…")}</b></div></div>${pageNum(n)}</div>`}
+function specRows(d){return [["Matière",d.fp_matiere],["Dimensions",d.fp_dim],["Poids",d.fp_poids],["Coloris",d.fp_coul],["Garantie",d.fp_garantie],["Livraison",d.fp_livraison],["Mentions",d.fp_mentions]].filter(r=>has(r[1]))}
+function spec(it,n){const d=it.d,rows=specRows(d),pts=lines(d.fp_points);
+  const ref=[has(d.fp_ref)?"Réf. "+esc(d.fp_ref):"",has(d.fp_ean)?"EAN "+esc(d.fp_ean):""].filter(Boolean).join("<br>");
+  let left=`${has(d.fp_accroche)?`<p class="acc" contenteditable>${esc(d.fp_accroche)}</p>`:""}
+   ${pts.length?`<h4>Points forts</h4><ul contenteditable>${pts.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
+   ${has(d.fp_desc)?`<h4>Description</h4><div class="desc" contenteditable>${esc(d.fp_desc)}</div>`:""}`;
+  let right=`${rows.length?`<h4>Caractéristiques</h4><table>${rows.map(r=>`<tr><td>${r[0]}</td><td contenteditable>${esc(r[1])}</td></tr>`).join("")}</table>`:(has(d.caract)?`<h4>Caractéristiques</h4><div class="desc" contenteditable>${esc(d.caract)}</div>`:"")}
+   ${!it.m&&has(d.qualites)?`<h4>Ses qualités</h4><ul contenteditable>${lines(d.qualites).map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
+   ${has(d.fp_conseils)?`<h4>Conseils</h4><div class="desc" contenteditable>${esc(d.fp_conseils)}</div>`:""}`;
+  let arg="";
+  if(it.m){const cap=(d.cap||[]).filter(r=>has(r.c));const ob=(d.obj||[]).filter(o=>has(o.o)&&has(o.r)).slice(0,2);
+    if(cap.length)arg+=`<h4>Pourquoi vous allez l'adorer</h4><div class="arg" contenteditable>${cap.map(r=>`<div class="ar"><b>${esc(r.c)}</b>${has(r.a)?" : "+esc(r.a):""}${has(r.m)?`<span class="mob">${esc(r.m)}</span>`:""}${has(r.p)?`<div class="pv">✔ ${esc(r.p)}</div>`:""}</div>`).join("")}</div>`;
+    if(ob.length)arg+=`<h4>Vous hésitez encore ?</h4>${ob.map(o=>`<div class="faq" contenteditable><i>« ${esc(o.o)} »</i>${esc(o.r)}</div>`).join("")}`;
+    const comp=[d.fp_compl,d.va_prod].filter(has).join(" · ");if(comp)arg+=`<div class="compl" contenteditable><b>Vous aimerez aussi :</b> ${esc(comp)}</div>`}
+  const avis=has(d.fp_avis)?`<div class="avis" contenteditable>${esc(d.fp_avis)}</div>`:"";
+  return `<div class="page spec"><div class="in">
+   <div class="hd"><div class="t" contenteditable>${esc(has(d.fp_titre)?d.fp_titre:it.nom)}</div><div class="r">${ref}${it.price?`<br><b style="color:var(--ink);font-size:13pt">${esc(it.price)}${it.m?" TTC":""}</b>`:""}</div></div>
+   <div class="cols"><div>${left}</div><div>${right}</div></div>${arg}${avis}</div>${pageNum(n)}</div>`}
+function poster(it,n){return `<div class="page poster"><div class="in"><img src="${it.poster}" alt="Affiche : ${esc(it.nom)}"></div>${pageNum(n)}</div>`}
+function back(){const crew=ITEMS.map(it=>it.who).filter(Boolean);
+  return `<div class="page back"><div class="in"><div style="font-size:60pt">🛍️</div><div class="big" contenteditable>${esc($("cSlogan").value)}</div>
+   <div class="crew">Catalogue imaginé, dessiné et rédigé par les élèves de <b>${CLS==="mcva"?"1MCVA":"2MRC"}</b> :<br>${crew.map(esc).join(" · ")||"…"}</div>
+   <div style="font-size:10pt;opacity:.75">Objets loufoques est une entreprise fictive, inventée pour un projet pédagogique.<br>Projet catalogue · Mme Frison</div></div></div>`}
+function renderBook(){const P=plan();
+  $("book").innerHTML=P.map((p,n)=>p.k==="cover"?cover():p.k==="toc"?toc(P):p.k==="show"?show(ITEMS[p.i],n+1):p.k==="spec"?spec(ITEMS[p.i],n+1):p.k==="poster"?poster(ITEMS[p.i],n+1):back()).join("");
+  $("pages").innerHTML=`<b>${P.length}</b> pages`;fit()}
+/* réduit le texte d'une page tant qu'il déborde */
+function fit(){$$("#book .page").forEach(pg=>{const inn=pg.querySelector(".in");if(!inn)return;let f=1;pg.style.setProperty("--fs",f);
+  let guard=0;while(inn.scrollHeight>inn.clientHeight+1&&f>.62&&guard++<20){f-=.03;pg.style.setProperty("--fs",f.toFixed(2))}})}
+function render(){renderList();renderBook()}
+
+/* ---------- classe & couverture ---------- */
+function setCls(c,force){CLS=c;document.body.className=c==="mcva"?"t-mcva":"t-mrc";const D=DEF[c];
+  [["cTitle","t"],["cSlogan","s"],["cEd","e"],["cEdito","d"]].forEach(([id,k])=>{const el=$(id);if(force||!el.dataset.touched)el.value=D[k]});renderBook()}
+$$("input[name=cls]").forEach(r=>r.onchange=()=>setCls(r.value,false));
+["cTitle","cSlogan","cEd","cEdito"].forEach(id=>$(id).addEventListener("input",e=>{e.target.dataset.touched="1";clearTimeout(window._ct);window._ct=setTimeout(renderBook,300)}));
+
+/* ---------- import ---------- */
+const drop=$("drop");
+$("files").onchange=e=>{addFiles(e.target.files);e.target.value=""};
+["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+$("printBtn").onclick=()=>{if(!ITEMS.length){say("Importez au moins une sauvegarde avant d'imprimer.",1);return}fit();window.print()};
+window.addEventListener("beforeprint",fit);
+setCls("mrc",true);
+}
+</script>
+</body>
+</html>
